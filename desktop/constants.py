@@ -1,5 +1,3 @@
-"""Shared configuration constants for FlashTransfer MVP."""
-
 from pathlib import Path
 
 APP_NAME = "FlashTransfer"

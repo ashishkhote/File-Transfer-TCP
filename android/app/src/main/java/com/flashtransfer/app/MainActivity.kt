@@ -5,14 +5,18 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import com.flashtransfer.app.ui.MainScreen
 import com.flashtransfer.app.ui.TransferViewModel
 
@@ -22,6 +26,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val lightBgArgb = Color(0xFFF4F6FA).toArgb()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(lightBgArgb, lightBgArgb),
+            navigationBarStyle = SystemBarStyle.light(lightBgArgb, lightBgArgb),
+        )
         handleIncomingShareIntent(intent)
 
         setContent {
@@ -32,16 +41,24 @@ class MainActivity : ComponentActivity() {
                 viewModel.addFilesFromUris(uris)
             }
 
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            MaterialTheme(
+                colorScheme = lightColorScheme(
+                    primary = Color(0xFF162235),
+                    onPrimary = Color.White,
+                    background = Color(0xFFF4F6FA),
+                    surface = Color.White,
+                    onBackground = Color(0xFF111827),
+                    onSurface = Color(0xFF111827),
+                    outline = Color(0xFFCBD5E1),
+                )
+            ) {
                 MainScreen(
                     uiState = uiState,
-                    onScanClick = { viewModel.scanForReceivers() },
-                    onSelectReceiver = { viewModel.selectReceiver(it) },
-                    onManualIpChange = { viewModel.updateManualIp(it) },
-                    onManualPortChange = { viewModel.updateManualPort(it) },
                     onPickFilesClick = { filePickerLauncher.launch(arrayOf("*/*")) },
                     onClearFilesClick = { viewModel.clearFiles() },
-                    onSendClick = { viewModel.sendSelectedFiles() },
+                    onToggleBrowserPin = { viewModel.toggleBrowserPin(it) },
+                    onStartBrowserShare = { viewModel.startBrowserShare() },
+                    onStopBrowserShare = { viewModel.stopBrowserShare() },
                 )
             }
         }

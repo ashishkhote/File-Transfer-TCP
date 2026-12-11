@@ -92,7 +92,7 @@ class MainWindow(QMainWindow):
 
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle("FlashTransfer — Windows Receiver")
+        self.setWindowTitle("Flash Skull — Windows Receiver")
         self.resize(680, 560)
 
         self._device_name = socket.gethostname()
@@ -139,7 +139,7 @@ class MainWindow(QMainWindow):
         header_layout = QVBoxLayout(header_card)
         header_layout.setSpacing(6)
 
-        title = QLabel("⚡ FlashTransfer")
+        title = QLabel("Flash Skull 💀")
         title_font = QFont()
         title_font.setPointSize(16)
         title_font.setBold(True)

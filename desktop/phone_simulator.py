@@ -55,7 +55,7 @@ class PhoneSimulatorWindow(QMainWindow):
         auto_scan: bool = True,
     ) -> None:
         super().__init__()
-        self.setWindowTitle("FlashTransfer — Phone Simulator")
+        self.setWindowTitle("Flash Skull — Phone Simulator")
         self.resize(400, 740)
 
         self._udp_port = udp_port
@@ -92,7 +92,7 @@ class PhoneSimulatorWindow(QMainWindow):
         top_bar.addWidget(wifi_badge)
         layout.addLayout(top_bar)
 
-        title = QLabel("⚡ FlashTransfer")
+        title = QLabel("Flash Skull 💀")
         title_font = QFont()
         title_font.setPointSize(16)
         title_font.setBold(True)
@@ -109,36 +109,37 @@ class PhoneSimulatorWindow(QMainWindow):
         pc_layout = QVBoxLayout(pc_card)
         pc_layout.setSpacing(8)
 
-        pc_header = QHBoxLayout()
         pc_title = QLabel("1. Select Windows PC")
         pc_title.setObjectName("SectionTitle")
+        pc_layout.addWidget(pc_title)
+
+        scan_row = QHBoxLayout()
+        self._scan_status = QLabel("No PC found automatically")
+        self._scan_status.setObjectName("MutedText")
         self._scan_btn = QPushButton("Scan Wi-Fi")
         self._scan_btn.setObjectName("SecondaryBtn")
         self._scan_btn.clicked.connect(self._start_scan)
-        pc_header.addWidget(pc_title)
-        pc_header.addStretch()
-        pc_header.addWidget(self._scan_btn)
-        pc_layout.addLayout(pc_header)
-
-        self._scan_status = QLabel("Tap Scan Wi-Fi to find nearby Windows PC...")
-        self._scan_status.setObjectName("MutedText")
-        pc_layout.addWidget(self._scan_status)
+        scan_row.addWidget(self._scan_status)
+        scan_row.addStretch()
+        scan_row.addWidget(self._scan_btn)
+        pc_layout.addLayout(scan_row)
 
         self._pc_list = QListWidget()
-        self._pc_list.setMaximumHeight(95)
+        self._pc_list.setMaximumHeight(90)
+        self._pc_list.setVisible(False)
         self._pc_list.itemClicked.connect(self._on_pc_clicked)
         pc_layout.addWidget(self._pc_list)
 
-        manual_label = QLabel("Or enter PC IP manually:")
+        manual_label = QLabel("Or enter PC IP manually (shown on Windows screen):")
         manual_label.setObjectName("MutedText")
         pc_layout.addWidget(manual_label)
 
         manual_row = QHBoxLayout()
         self._ip_input = QLineEdit()
-        self._ip_input.setPlaceholderText("192.168.1.50")
+        self._ip_input.setPlaceholderText("PC IP Address")
         self._ip_input.textChanged.connect(self._update_send_enabled)
         self._port_input = QLineEdit(str(DEFAULT_TCP_PORT))
-        self._port_input.setFixedWidth(72)
+        self._port_input.setFixedWidth(78)
         manual_row.addWidget(self._ip_input, 1)
         manual_row.addWidget(self._port_input)
         pc_layout.addLayout(manual_row)
@@ -148,7 +149,7 @@ class PhoneSimulatorWindow(QMainWindow):
         files_card = QFrame()
         files_card.setObjectName("Card")
         files_layout = QVBoxLayout(files_card)
-        files_layout.setSpacing(8)
+        files_layout.setSpacing(10)
 
         files_title = QLabel("2. Choose Files")
         files_title.setObjectName("SectionTitle")
@@ -156,6 +157,7 @@ class PhoneSimulatorWindow(QMainWindow):
 
         btn_row = QHBoxLayout()
         pick_btn = QPushButton("Pick Files")
+        pick_btn.setObjectName("PrimaryPill")
         pick_btn.clicked.connect(self._pick_files)
         self._clear_btn = QPushButton("Clear")
         self._clear_btn.setObjectName("SecondaryBtn")
@@ -165,13 +167,16 @@ class PhoneSimulatorWindow(QMainWindow):
         btn_row.addWidget(self._clear_btn)
         files_layout.addLayout(btn_row)
 
-        self._files_summary = QLabel("No files selected yet.")
+        self._files_summary = QLabel(
+            "Tip: You can also use Android's Share menu from Gallery or Files."
+        )
         self._files_summary.setObjectName("MutedText")
         self._files_summary.setWordWrap(True)
         files_layout.addWidget(self._files_summary)
 
         self._files_list = QListWidget()
-        self._files_list.setMaximumHeight(110)
+        self._files_list.setMaximumHeight(100)
+        self._files_list.setVisible(False)
         files_layout.addWidget(self._files_list)
         layout.addWidget(files_card)
 
@@ -209,82 +214,93 @@ class PhoneSimulatorWindow(QMainWindow):
         self.setStyleSheet(
             """
             QMainWindow, QWidget {
-                background-color: #0f172a;
-                color: #e2e8f0;
+                background-color: #f4f6fa;
+                color: #111827;
                 font-family: "Segoe UI", sans-serif;
                 font-size: 13px;
             }
             QFrame#Card {
-                background-color: #1e293b;
-                border: 1px solid #334155;
-                border-radius: 12px;
-                padding: 10px;
+                background-color: #ffffff;
+                border: 1px solid #e5e9f2;
+                border-radius: 16px;
+                padding: 12px;
             }
             QLabel#SectionTitle {
-                color: #f8fafc;
-                font-weight: 600;
+                color: #111827;
+                font-weight: 700;
+                font-size: 14px;
             }
             QLabel#MutedText {
-                color: #94a3b8;
+                color: #64748b;
                 font-size: 12px;
             }
             QLineEdit {
-                background-color: #0f172a;
-                border: 1px solid #334155;
-                border-radius: 6px;
-                padding: 6px 8px;
-                color: #f8fafc;
+                background-color: #ffffff;
+                border: 1px solid #cbd5e1;
+                border-radius: 10px;
+                padding: 8px 10px;
+                color: #111827;
             }
             QListWidget {
-                background-color: #0f172a;
-                border: 1px solid #334155;
-                border-radius: 8px;
+                background-color: #f8fafc;
+                border: 1px solid #e2e8f0;
+                border-radius: 10px;
                 padding: 4px;
             }
             QListWidget::item {
-                padding: 6px;
-                border-radius: 4px;
+                padding: 7px;
+                border-radius: 6px;
+                color: #111827;
             }
             QListWidget::item:selected {
-                background-color: #1d4ed8;
-                color: #ffffff;
+                background-color: #eff6ff;
+                color: #1d4ed8;
             }
-            QPushButton {
-                background-color: #2563eb;
+            QPushButton#PrimaryPill {
+                background-color: #162235;
                 color: #ffffff;
                 border: none;
-                border-radius: 7px;
-                padding: 7px 12px;
+                border-radius: 18px;
+                padding: 10px 16px;
                 font-weight: 600;
             }
-            QPushButton:hover {
-                background-color: #1d4ed8;
+            QPushButton#PrimaryPill:hover {
+                background-color: #1e293b;
             }
             QPushButton#SecondaryBtn {
-                background-color: #0f172a;
-                border: 1px solid #334155;
-                color: #e2e8f0;
+                background-color: #ffffff;
+                border: 1px solid #cbd5e1;
+                border-radius: 16px;
+                padding: 6px 14px;
+                color: #111827;
+                font-weight: 500;
+            }
+            QPushButton#SecondaryBtn:hover {
+                background-color: #f8fafc;
             }
             QPushButton#SendBtn {
-                background-color: #22c55e;
-                color: #052e16;
-                font-weight: 700;
-                padding: 9px;
+                background-color: #16a34a;
+                color: #ffffff;
+                border: none;
+                border-radius: 18px;
+                font-weight: 600;
+                padding: 10px;
             }
             QPushButton#SendBtn:disabled {
-                background-color: #14532d;
-                color: #64748b;
+                background-color: #e2e8f0;
+                color: #94a3b8;
             }
             QProgressBar {
-                background-color: #0f172a;
-                border: 1px solid #334155;
-                border-radius: 6px;
-                height: 18px;
+                background-color: #e2e8f0;
+                border: none;
+                border-radius: 5px;
+                height: 12px;
                 text-align: center;
-                color: #f8fafc;
+                color: #111827;
+                font-size: 10px;
             }
             QProgressBar::chunk {
-                background-color: #22c55e;
+                background-color: #16a34a;
                 border-radius: 5px;
             }
             """
@@ -307,9 +323,11 @@ class PhoneSimulatorWindow(QMainWindow):
 
         if not peers:
             self._selected_receiver = None
-            self._scan_status.setText("No PC found automatically. Start main.py or enter IP below.")
+            self._pc_list.setVisible(False)
+            self._scan_status.setText("No PC found automatically")
         else:
-            self._scan_status.setText(f"Found {len(peers)} PC(s) — tap one below:")
+            self._scan_status.setText(f"Found {len(peers)} PC(s):")
+            self._pc_list.setVisible(True)
             for peer in peers:
                 item = QListWidgetItem(
                     f"{peer['device_name']}  ({peer['ip']}:{peer['tcp_port']})"
@@ -346,9 +364,13 @@ class PhoneSimulatorWindow(QMainWindow):
         self._files_list.clear()
         if not self._selected_files:
             self._clear_btn.setVisible(False)
-            self._files_summary.setText("No files selected yet.")
+            self._files_list.setVisible(False)
+            self._files_summary.setText(
+                "Tip: You can also use Android's Share menu from Gallery or Files."
+            )
         else:
             self._clear_btn.setVisible(True)
+            self._files_list.setVisible(True)
             total = sum(p.stat().st_size for p in self._selected_files if p.exists())
             self._files_summary.setText(
                 f"{len(self._selected_files)} file(s) • Total {format_bytes(total)}"
@@ -391,7 +413,7 @@ class PhoneSimulatorWindow(QMainWindow):
 
         self._is_sending = True
         self._progress_bar.setValue(0)
-        self._transfer_status.setStyleSheet("color: #e2e8f0;")
+        self._transfer_status.setStyleSheet("color: #111827;")
         self._transfer_status.setText(
             f"Waiting for {host}:{port} to accept on Windows..."
         )
@@ -431,7 +453,7 @@ class PhoneSimulatorWindow(QMainWindow):
     def _on_transfer_succeeded(self, saved_names: list[str], total_bytes: int) -> None:
         self._is_sending = False
         self._progress_bar.setValue(100)
-        self._transfer_status.setStyleSheet("color: #34d399; font-weight: 600;")
+        self._transfer_status.setStyleSheet("color: #16a34a; font-weight: 600;")
         self._transfer_status.setText(
             f"✔ Sent {len(saved_names)} file(s) ({format_bytes(total_bytes)}) — Verified!"
         )
@@ -439,7 +461,7 @@ class PhoneSimulatorWindow(QMainWindow):
 
     def _on_transfer_failed(self, message: str) -> None:
         self._is_sending = False
-        self._transfer_status.setStyleSheet("color: #f87171; font-weight: 600;")
+        self._transfer_status.setStyleSheet("color: #dc2626; font-weight: 600;")
         self._transfer_status.setText(f"✖ {message}")
         self._update_send_enabled()
 

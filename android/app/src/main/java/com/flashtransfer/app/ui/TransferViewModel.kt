@@ -4,15 +4,11 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.flashtransfer.app.model.DiscoveredReceiver
 import com.flashtransfer.app.model.SelectedFile
-import com.flashtransfer.app.model.TransferStatus
-import com.flashtransfer.app.network.DiscoveryClient
-import com.flashtransfer.app.network.FileSender
-import com.flashtransfer.app.network.ProtocolFraming
+import com.flashtransfer.app.network.BrowserServerStats
+import com.flashtransfer.app.network.BrowserShareServer
 import com.flashtransfer.app.util.UriFileHelper
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,76 +16,24 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class MainUiState(
-    val isScanning: Boolean = false,
-    val receivers: List<DiscoveredReceiver> = emptyList(),
-    val selectedReceiver: DiscoveredReceiver? = null,
-    val manualIp: String = "",
-    val manualPort: String = ProtocolFraming.DEFAULT_TCP_PORT.toString(),
     val selectedFiles: List<SelectedFile> = emptyList(),
-    val transferStatus: TransferStatus = TransferStatus.Idle,
-) {
-    val activeTargetHost: String?
-        get() = manualIp.trim().takeIf { it.isNotEmpty() } ?: selectedReceiver?.ip
-
-    val activeTargetPort: Int
-        get() = if (manualIp.trim().isNotEmpty()) {
-            manualPort.toIntOrNull() ?: ProtocolFraming.DEFAULT_TCP_PORT
-        } else {
-            selectedReceiver?.tcpPort ?: ProtocolFraming.DEFAULT_TCP_PORT
-        }
-
-    val canSend: Boolean
-        get() = selectedFiles.isNotEmpty() &&
-            !activeTargetHost.isNullOrBlank() &&
-            transferStatus !is TransferStatus.AwaitingAccept &&
-            transferStatus !is TransferStatus.Transferring
-}
+    val isBrowserServerRunning: Boolean = false,
+    val browserUrl: String? = null,
+    val browserFallbackUrl: String? = null,
+    val browserMdnsActive: Boolean = false,
+    val browserPinEnabled: Boolean = false,
+    val browserPin: String = "",
+    val browserStats: BrowserServerStats = BrowserServerStats(),
+    val browserError: String? = null,
+)
 
 class TransferViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
-    private var scanJob: Job? = null
-    private var transferJob: Job? = null
-
-    init {
-        scanForReceivers()
-    }
-
-    fun scanForReceivers() {
-        scanJob?.cancel()
-        scanJob = viewModelScope.launch {
-            _uiState.update { it.copy(isScanning = true) }
-            val found = DiscoveryClient.discoverReceivers(getApplication())
-            _uiState.update { state ->
-                val keptSelection = state.selectedReceiver?.let { current ->
-                    found.firstOrNull { it.ip == current.ip && it.tcpPort == current.tcpPort }
-                } ?: found.firstOrNull()
-                state.copy(
-                    isScanning = false,
-                    receivers = found,
-                    selectedReceiver = keptSelection,
-                )
-            }
-        }
-    }
-
-    fun selectReceiver(receiver: DiscoveredReceiver) {
-        _uiState.update {
-            it.copy(
-                selectedReceiver = receiver,
-                manualIp = "",
-            )
-        }
-    }
-
-    fun updateManualIp(value: String) {
-        _uiState.update { it.copy(manualIp = value) }
-    }
-
-    fun updateManualPort(value: String) {
-        _uiState.update { it.copy(manualPort = value.filter { ch -> ch.isDigit() }) }
+    private val browserServer = BrowserShareServer(application) { stats ->
+        _uiState.update { it.copy(browserStats = stats) }
     }
 
     fun addFilesFromUris(uris: List<Uri>) {
@@ -99,70 +43,108 @@ class TransferViewModel(application: Application) : AndroidViewModel(application
             _uiState.update { state ->
                 val existingUris = state.selectedFiles.map { it.uri }.toSet()
                 val merged = state.selectedFiles + resolved.filter { it.uri !in existingUris }
+                if (browserServer.isRunning) {
+                    browserServer.updateFiles(merged)
+                }
                 state.copy(
                     selectedFiles = merged,
-                    transferStatus = TransferStatus.Idle,
+                    browserError = null,
                 )
             }
         }
     }
 
     fun clearFiles() {
+        if (browserServer.isRunning) {
+            browserServer.stop()
+        }
         _uiState.update {
             it.copy(
                 selectedFiles = emptyList(),
-                transferStatus = TransferStatus.Idle,
+                isBrowserServerRunning = false,
+                browserUrl = null,
+                browserFallbackUrl = null,
+                browserMdnsActive = false,
+                browserStats = BrowserServerStats(),
+                browserError = null,
             )
         }
     }
 
-    fun sendSelectedFiles() {
-        val snapshot = _uiState.value
-        val host = snapshot.activeTargetHost ?: return
-        val port = snapshot.activeTargetPort
-        val files = snapshot.selectedFiles
-        if (files.isEmpty()) return
+    fun toggleBrowserPin(enabled: Boolean) {
+        val newPin = if (enabled) {
+            _uiState.value.browserPin.ifBlank { (1000..9999).random().toString() }
+        } else {
+            ""
+        }
+        if (browserServer.isRunning) {
+            browserServer.updatePin(newPin.ifBlank { null })
+        }
+        _uiState.update {
+            it.copy(
+                browserPinEnabled = enabled,
+                browserPin = newPin,
+            )
+        }
+    }
 
-        transferJob?.cancel()
-        transferJob = viewModelScope.launch {
+    fun startBrowserShare() {
+        val state = _uiState.value
+        if (state.selectedFiles.isEmpty()) {
+            _uiState.update { it.copy(browserError = "Pick at least one file first.") }
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
             try {
-                _uiState.update {
-                    it.copy(transferStatus = TransferStatus.AwaitingAccept("$host:$port"))
+                val pin = if (state.browserPinEnabled) {
+                    state.browserPin.ifBlank { (1000..9999).random().toString() }
+                } else {
+                    null
                 }
-                val result = FileSender.sendFiles(
-                    context = getApplication(),
-                    host = host,
-                    port = port,
-                    files = files,
-                    onWaitingForAccept = {
-                        _uiState.update {
-                            it.copy(transferStatus = TransferStatus.AwaitingAccept("$host:$port"))
-                        }
-                    },
-                    onProgress = { progress ->
-                        _uiState.update {
-                            it.copy(transferStatus = TransferStatus.Transferring(progress))
-                        }
-                    },
+                val started = browserServer.start(
+                    files = state.selectedFiles,
+                    requiredPin = pin,
                 )
                 _uiState.update {
                     it.copy(
-                        transferStatus = TransferStatus.Completed(
-                            savedNames = result.savedNames,
-                            totalBytes = result.totalBytes,
-                            avgSpeedBytesPerSec = result.avgSpeedBytesPerSec,
-                        )
+                        isBrowserServerRunning = true,
+                        browserUrl = started.primaryUrl,
+                        browserFallbackUrl = started.fallbackIpUrl,
+                        browserMdnsActive = started.mdnsActive,
+                        browserPin = pin ?: "",
+                        browserStats = BrowserServerStats(),
+                        browserError = null,
                     )
                 }
             } catch (exc: Exception) {
                 _uiState.update {
                     it.copy(
-                        transferStatus = TransferStatus.Error(
-                            exc.message ?: "Transfer failed"
-                        )
+                        isBrowserServerRunning = false,
+                        browserUrl = null,
+                        browserFallbackUrl = null,
+                        browserMdnsActive = false,
+                        browserError = exc.message ?: "Failed to start browser server",
                     )
                 }
             }
         }
+    }
+
+    fun stopBrowserShare() {
+        browserServer.stop()
+        _uiState.update {
+            it.copy(
+                isBrowserServerRunning = false,
+                browserUrl = null,
+                browserFallbackUrl = null,
+                browserMdnsActive = false,
+                browserError = null,
+            )
+        }
+    }
+
+    override fun onCleared() {
+        browserServer.stop()
+        super.onCleared()
     }
 }

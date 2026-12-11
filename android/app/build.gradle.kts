@@ -38,6 +38,20 @@ android {
     buildFeatures {
         compose = true
     }
+
+    applicationVariants.all {
+        val variantName = name
+        outputs.all {
+            val outputImpl = this as? com.android.build.gradle.internal.api.BaseVariantOutputImpl
+            if (outputImpl != null) {
+                outputImpl.outputFileName = if (variantName == "debug") {
+                    "Flashskull.apk"
+                } else {
+                    "Flashskull-$variantName.apk"
+                }
+            }
+        }
+    }
 }
 
 dependencies {
